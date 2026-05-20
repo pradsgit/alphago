@@ -1,0 +1,13 @@
+[project]
+name = "alphago"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2.2.6",
+]
+
+[tool.uv]
+dev-dependencies = [
+    "pytest>=9.0.3",
+]

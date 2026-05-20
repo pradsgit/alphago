@@ -1,7 +1,7 @@
 [project]
 name = "alphago"
 version = "0.1.0"
-description = "Add your description here"
+description = "A minimal implementation of AlphaGo for educational purposes."
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=2.2.6",

@@ -40,6 +40,7 @@ class MCTS:
         self.c_puct        = c_puct
         self.n_simulations = n_simulations
         self.board_size    = board_size
+        self.device        = next(net.parameters()).device
 
     def search(self, env):
         root = MCTSNode(env.board, env.current_player, passes=env.passes)
@@ -75,7 +76,7 @@ class MCTS:
             return
 
         # run policy network on this board position
-        tensor = board_to_tensor(node.board, node.current_player)
+        tensor = board_to_tensor(node.board, node.current_player).to(self.device)
         with torch.no_grad():
             policy_logits, _ = self.net(tensor.unsqueeze(0))
 
@@ -96,7 +97,7 @@ class MCTS:
         node.is_expanded = True
 
     def _evaluate(self, node):
-        tensor = board_to_tensor(node.board, node.current_player)
+        tensor = board_to_tensor(node.board, node.current_player).to(self.device)
         with torch.no_grad():
             _, value = self.net(tensor.unsqueeze(0))
         return value.item()
@@ -121,7 +122,7 @@ class MCTS:
             node    = node.parent
 
     def _masked_softmax(self, logits, legal_moves):
-        mask = torch.full(logits.shape, float('-inf'))
+        mask = torch.full(logits.shape, float('-inf'), device=logits.device)
         for move in legal_moves:
             idx       = self._move_to_idx(move)
             mask[idx] = logits[idx]

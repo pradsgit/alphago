@@ -5,6 +5,7 @@ description = "A minimal implementation of AlphaGo for educational purposes."
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=2.2.6",
+    "torch>=2.12.0",
 ]
 
 [tool.uv]

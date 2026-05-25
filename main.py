@@ -1,0 +1,106 @@
+import os
+import torch
+import numpy as np
+from go_env import GoEnv
+from model import AlphaGoNet
+from data import load_sgf_directory
+from train import train, load_checkpoint
+from mcts import MCTS
+
+# ── config ────────────────────────────────────────────────────────────────────
+
+BOARD_SIZE      = 9
+FILTERS         = 64
+NUM_BLOCKS      = 5
+EPOCHS          = 20
+BATCH_SIZE      = 128
+LR              = 1e-3
+N_SIMULATIONS   = 100
+DATA_DIR        = 'data/sgf'
+CHECKPOINT_DIR  = 'checkpoints'
+RESUME          = False    # set True to resume from checkpoint
+
+
+# ── demo game ─────────────────────────────────────────────────────────────────
+
+def play_game(net, board_size=9, n_simulations=50, max_moves=100):
+    """Play a game between black and white using MCTS. Prints board after each move."""
+    env  = GoEnv(size=board_size)
+    mcts = MCTS(net, c_puct=1.0, n_simulations=n_simulations, board_size=board_size)
+    net.eval()
+
+    print("\n── demo game ──")
+    env.render()
+
+    for move_num in range(max_moves):
+        moves, pi = mcts.search(env)
+        move      = moves[pi.argmax()]
+
+        player = 'Black' if env.current_player == 1 else 'White'
+        print(f"move {move_num+1}: {player} plays {move}")
+
+        _, done = env.step(move)
+        env.render()
+
+        if done:
+            break
+
+    black, white = env.score()
+    print(f"final score — black: {black}, white: {white}")
+    print(f"winner: {'Black' if black > white else 'White' if white > black else 'Draw'}")
+
+
+# ── main ──────────────────────────────────────────────────────────────────────
+
+def main():
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    print(f"device: {device}")
+
+    # ── data ──────────────────────────────────────────────────────────────────
+    if not os.path.exists(DATA_DIR):
+        print(f"data directory '{DATA_DIR}' not found.")
+        print("create it and add .sgf files from https://www.gokgs.com/archives.jsp")
+        return
+
+    dataset = load_sgf_directory(DATA_DIR, size=BOARD_SIZE)
+    if len(dataset) == 0:
+        print("no valid games found in data directory.")
+        return
+
+    # ── model ─────────────────────────────────────────────────────────────────
+    net = AlphaGoNet(
+        board_size=BOARD_SIZE,
+        filters=FILTERS,
+        num_blocks=NUM_BLOCKS
+    )
+
+    if RESUME:
+        ckpt = os.path.join(CHECKPOINT_DIR, 'best.pt')
+        if os.path.exists(ckpt):
+            load_checkpoint(net, ckpt, device)
+        else:
+            print(f"no checkpoint found at {ckpt}, starting fresh")
+
+    # ── train ─────────────────────────────────────────────────────────────────
+    history = train(
+        net, dataset,
+        epochs=EPOCHS,
+        batch_size=BATCH_SIZE,
+        lr=LR,
+        checkpoint_dir=CHECKPOINT_DIR,
+        device=device
+    )
+
+    # ── results ───────────────────────────────────────────────────────────────
+    best_epoch = history['val_loss'].index(min(history['val_loss'])) + 1
+    best_acc   = max(history['policy_acc'])
+    print(f"\nbest val loss at epoch {best_epoch}")
+    print(f"best policy accuracy: {best_acc:.3f}")
+
+    # ── demo game ─────────────────────────────────────────────────────────────
+    load_checkpoint(net, os.path.join(CHECKPOINT_DIR, 'best.pt'), device)
+    play_game(net, board_size=BOARD_SIZE, n_simulations=N_SIMULATIONS)
+
+
+if __name__ == '__main__':
+    main()

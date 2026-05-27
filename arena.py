@@ -27,7 +27,10 @@ def play_game(black_fn, white_fn, board_size=9, max_moves=200):
     for _ in range(max_moves):
         agent = agents[env.current_player]
         move = agent(env)
-        _, done = env.step(move)
+        try:
+            _, done = env.step(move)
+        except ValueError:
+            _, done = env.step('pass')
         if done:
             break
 

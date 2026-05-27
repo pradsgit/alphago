@@ -40,7 +40,10 @@ def play_game(net, board_size=9, n_simulations=50, max_moves=100):
         player = 'Black' if env.current_player == 1 else 'White'
         print(f"move {move_num+1}: {player} plays {move}")
 
-        _, done = env.step(move)
+        try:
+            _, done = env.step(move)
+        except ValueError:
+            _, done = env.step('pass')
         env.render()
 
         if done:

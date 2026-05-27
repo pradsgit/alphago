@@ -6,6 +6,7 @@ from model import AlphaGoNet
 from data import load_sgf_directory
 from train import train, load_checkpoint
 from mcts import MCTS
+from arena import pit, mcts_agent, random_agent
 
 # ── config ────────────────────────────────────────────────────────────────────
 
@@ -100,6 +101,12 @@ def main():
     # ── demo game ─────────────────────────────────────────────────────────────
     load_checkpoint(net, os.path.join(CHECKPOINT_DIR, 'best.pt'), device)
     play_game(net, board_size=BOARD_SIZE, n_simulations=N_SIMULATIONS)
+
+    # ── vs random ─────────────────────────────────────────────────────────────
+    print("\n── vs random player ──")
+    mcts_fn  = lambda env: mcts_agent(env, net, n_simulations=N_SIMULATIONS)
+    random_fn = random_agent
+    pit(mcts_fn, random_fn, n_games=20, board_size=BOARD_SIZE)
 
 
 if __name__ == '__main__':

@@ -16,21 +16,23 @@ class MCTSNode:
         self.N              = 0
         self.W              = 0.0
         self.Q              = 0.0
-        self.children       = {}
+        self.children       = {} # { (2,3): MCTSNode(...), ...}  # a dict of legal move to mctsnode
         self.is_expanded    = False
 
     @property
     def is_terminal(self):
         return self.passes >= 2
 
-    def ucb_score(self, c_puct, parent_N):
+    def puct_score(self, c_puct, parent_N):
+        """this method gets called on child node"""
         U = c_puct * self.prior * np.sqrt(parent_N) / (1 + self.N)
         return self.Q + U
 
     def best_child(self, c_puct):
+        """this method gets called on parent node cause we are finding the best child"""
         return max(
             self.children.values(),
-            key=lambda n: n.ucb_score(c_puct, self.N)
+            key=lambda n: n.puct_score(c_puct, self.N)
         )
 
 

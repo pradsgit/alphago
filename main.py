@@ -16,7 +16,7 @@ NUM_BLOCKS      = 5
 EPOCHS          = 20
 BATCH_SIZE      = 128
 LR              = 1e-3
-N_SIMULATIONS   = 100
+N_SIMULATIONS   = 200
 DATA_DIR        = 'data/sgf'
 CHECKPOINT_DIR  = 'checkpoints'
 RESUME          = False    # set True to resume from checkpoint
@@ -109,7 +109,7 @@ def main():
     print("\n── vs random player ──")
     mcts_fn  = lambda env: mcts_agent(env, net, n_simulations=N_SIMULATIONS)
     random_fn = random_agent
-    pit(mcts_fn, random_fn, n_games=20, board_size=BOARD_SIZE)
+    pit(mcts_fn, random_fn, n_games=50, board_size=BOARD_SIZE)
 
 
 if __name__ == '__main__':

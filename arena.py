@@ -35,6 +35,7 @@ def play_game(black_fn, white_fn, board_size=9, max_moves=200):
             break
 
     black, white = env.score()
+    white += 6.5  # komi
     if black > white:
         return 1
     elif white > black:

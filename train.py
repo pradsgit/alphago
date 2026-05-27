@@ -23,12 +23,18 @@ def train(net, dataset, epochs=10, batch_size=128, lr=1e-3,
     train_size = len(dataset) - val_size
     train_set, val_set = random_split(dataset, [train_size, val_size])
 
-    train_loader = DataLoader(train_set, batch_size=batch_size, shuffle=True)
-    val_loader   = DataLoader(val_set,   batch_size=batch_size)
+    train_loader = DataLoader(train_set, batch_size=batch_size, shuffle=True,
+                              num_workers=2, pin_memory=True)
+    val_loader   = DataLoader(val_set, batch_size=batch_size,
+                              num_workers=2, pin_memory=True)
 
-    optimizer = torch.optim.Adam(net.parameters(), lr=lr, weight_decay=1e-4)
+    optimizer = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=1e-4)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+    scaler    = torch.amp.GradScaler()
     history   = {'train_loss': [], 'val_loss': [], 'policy_acc': []}
     best_val  = float('inf')
+
+    use_amp = device.type == 'cuda'
 
     for epoch in range(epochs):
         # ── training ──────────────────────────────────────────────────────────
@@ -38,22 +44,28 @@ def train(net, dataset, epochs=10, batch_size=128, lr=1e-3,
         for x, move_idx, z in train_loader:
             x, move_idx, z = x.to(device), move_idx.to(device), z.to(device)
 
-            policy_logits, value = net(x)
-
-            p_loss = F.cross_entropy(policy_logits, move_idx)
-            v_loss = F.mse_loss(value.squeeze(1), z)
-            loss   = p_loss + v_loss
-
             optimizer.zero_grad()
-            loss.backward()
-            optimizer.step()
+
+            with torch.autocast(device_type=device.type, dtype=torch.bfloat16,
+                                 enabled=use_amp):
+                policy_logits, value = net(x)
+                p_loss = F.cross_entropy(policy_logits, move_idx)
+                v_loss = F.mse_loss(value.squeeze(1), z)
+                loss   = p_loss + v_loss
+
+            scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(net.parameters(), max_norm=1.0)
+            scaler.step(optimizer)
+            scaler.update()
 
             train_loss += loss.item()
 
         train_loss /= len(train_loader)
+        scheduler.step()
 
         # ── validation ────────────────────────────────────────────────────────
-        val_loss, policy_acc = evaluate(net, val_loader, device)
+        val_loss, policy_acc = evaluate(net, val_loader, device, use_amp)
 
         history['train_loss'].append(train_loss)
         history['val_loss'].append(val_loss)
@@ -62,7 +74,8 @@ def train(net, dataset, epochs=10, batch_size=128, lr=1e-3,
         print(f"epoch {epoch+1:3d}/{epochs} | "
               f"train {train_loss:.4f} | "
               f"val {val_loss:.4f} | "
-              f"policy acc {policy_acc:.3f}")
+              f"policy acc {policy_acc:.3f} | "
+              f"lr {scheduler.get_last_lr()[0]:.2e}")
 
         # ── checkpoint ────────────────────────────────────────────────────────
         if val_loss < best_val:
@@ -74,25 +87,26 @@ def train(net, dataset, epochs=10, batch_size=128, lr=1e-3,
     return history
 
 
-def evaluate(net, loader, device):
+def evaluate(net, loader, device, use_amp=False):
     """
     Compute val loss and policy accuracy without updating weights.
     Returns (val_loss, policy_accuracy).
     """
     net.eval()
-    total_loss    = 0.0
-    correct       = 0
-    total         = 0
+    total_loss = 0.0
+    correct    = 0
+    total      = 0
 
     with torch.no_grad():
         for x, move_idx, z in loader:
             x, move_idx, z = x.to(device), move_idx.to(device), z.to(device)
 
-            policy_logits, value = net(x)
-
-            p_loss = F.cross_entropy(policy_logits, move_idx)
-            v_loss = F.mse_loss(value.squeeze(1), z)
-            total_loss += (p_loss + v_loss).item()
+            with torch.autocast(device_type=device.type, dtype=torch.bfloat16,
+                                 enabled=use_amp):
+                policy_logits, value = net(x)
+                p_loss = F.cross_entropy(policy_logits, move_idx)
+                v_loss = F.mse_loss(value.squeeze(1), z)
+                total_loss += (p_loss + v_loss).item()
 
             preds   = policy_logits.argmax(dim=1)
             correct += (preds == move_idx).sum().item()

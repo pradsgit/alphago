@@ -6,13 +6,14 @@ from model import board_to_tensor
 
 class MCTSNode:
     def __init__(self, board, current_player, passes=0,
-                 parent=None, move=None, prior=0.0):
+                 parent=None, move=None, prior=0.0, prev_board=None):
         self.board          = board.copy()
         self.current_player = current_player
         self.passes         = passes
         self.parent         = parent
-        self.move           = move    # move that led to this node
-        self.prior          = prior   # P from policy network
+        self.move           = move
+        self.prior          = prior
+        self.prev_board     = prev_board.copy() if prev_board is not None else None
         self.N              = 0
         self.W              = 0.0
         self.Q              = 0.0
@@ -45,7 +46,8 @@ class MCTS:
         self.device        = next(net.parameters()).device
 
     def search(self, env):
-        root = MCTSNode(env.board, env.current_player, passes=env.passes)
+        root = MCTSNode(env.board, env.current_player, passes=env.passes,
+                        prev_board=env.prev_board)
         self._expand(root)
 
         for _ in range(self.n_simulations):
@@ -89,11 +91,12 @@ class MCTS:
 
         # create one child node per legal move
         for move in legal_moves:
-            child_board, child_player, child_passes = self._apply_move(node, move)
+            child_board, child_player, child_passes, child_prev = self._apply_move(node, move)
             idx = self._move_to_idx(move)
             node.children[move] = MCTSNode(
                 child_board, child_player, passes=child_passes,
-                parent=node, move=move, prior=policy[idx].item()
+                parent=node, move=move, prior=policy[idx].item(),
+                prev_board=child_prev
             )
 
         node.is_expanded = True
@@ -139,13 +142,13 @@ class MCTS:
     def _apply_move(self, node, move):
         env = self._to_env(node)
         env.step(move)
-        return env.board.copy(), env.current_player, env.passes
+        return env.board.copy(), env.current_player, env.passes, env.prev_board
 
     def _to_env(self, node):
         env                = GoEnv(size=self.board_size)
         env.board          = node.board.copy()
         env.current_player = node.current_player
         env.passes         = node.passes
-        env.prev_board     = None
+        env.prev_board     = node.prev_board.copy() if node.prev_board is not None else None
         env.captured       = {1: 0, -1: 0}
         return env

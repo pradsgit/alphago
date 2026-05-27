@@ -61,16 +61,16 @@ class TestMCTSNode:
         node = MCTSNode(env.board, env.current_player, passes=2)
         assert node.is_terminal
 
-    def test_ucb_score_with_no_visits(self, env):
+    def test_puct_score_with_no_visits(self, env):
         node = MCTSNode(env.board, env.current_player, prior=0.5)
-        score = node.ucb_score(c_puct=1.0, parent_N=1)
+        score = node.puct_score(c_puct=1.0, parent_N=1)
         assert score == pytest.approx(0.0 + 1.0 * 0.5 * 1.0 / 1.0)
 
     def test_ucb_exploration_shrinks_with_visits(self, env):
         node = MCTSNode(env.board, env.current_player, prior=0.5)
-        score_n0 = node.ucb_score(c_puct=1.0, parent_N=10)
+        score_n0 = node.puct_score(c_puct=1.0, parent_N=10)
         node.N = 5
-        score_n5 = node.ucb_score(c_puct=1.0, parent_N=10)
+        score_n5 = node.puct_score(c_puct=1.0, parent_N=10)
         assert score_n0 > score_n5
 
     def test_best_child_picks_highest_ucb(self, env):

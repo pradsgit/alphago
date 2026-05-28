@@ -27,7 +27,7 @@ class MCTSNode:
     def puct_score(self, c_puct, parent_N):
         """this method gets called on child node"""
         U = c_puct * self.prior * np.sqrt(parent_N) / (1 + self.N)
-        return self.Q + U
+        return -self.Q + U  # Q is from child's (opponent's) perspective
 
     def best_child(self, c_puct):
         """this method gets called on parent node cause we are finding the best child"""

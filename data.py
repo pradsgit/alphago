@@ -8,13 +8,14 @@ from model import board_to_tensor
 
 
 def sgf_coord_to_move(coord, size=9):
-    """
-    Convert SGF coordinate string to (row, col) or 'pass'.
+    """Convert an SGF coordinate string to a board move.
 
-    SGF uses letters: a=0, b=1, ..., i=8
-    B[ee] → col=4, row=4 → (4, 4)
-    B[]   → pass
-    B[tt] → pass (used in some SGF files)
+    Args:
+        coord: two-character string like 'ee', or '' / 'tt' for pass
+        size: board size
+
+    Returns:
+        (row, col) tuple or 'pass'
     """
     if coord == '' or coord == 'tt':
         return 'pass'
@@ -26,7 +27,15 @@ def sgf_coord_to_move(coord, size=9):
 
 
 def move_to_idx(move, size=9):
-    """Convert move to flat index 0..size*size (pass = size*size)."""
+    """Convert a move to a flat action index.
+
+    Args:
+        move: (row, col) tuple or 'pass'
+        size: board size
+
+    Returns:
+        Integer in [0, size*size]; pass maps to size*size
+    """
     if move == 'pass':
         return size * size
     r, c = move
@@ -34,14 +43,15 @@ def move_to_idx(move, size=9):
 
 
 def parse_sgf(filepath, size=9):
-    """
-    Parse an SGF file. Returns (moves, result).
+    """Parse an SGF file into moves and game result.
 
-    moves:  list of (player, move) tuples
-            player = 1 (black) or -1 (white)
-            move   = (row, col) or 'pass'
+    Args:
+        filepath: path to .sgf file
+        size: expected board size; files with a different SZ[] are skipped
 
-    result: +1 if black wins, -1 if white wins, 0 if unknown
+    Returns:
+        Tuple (moves, result) where moves is a list of (player, move) tuples
+        and result is +1 (black wins), -1 (white wins), or 0 (unknown)
     """
     with open(filepath, 'r', errors='replace') as f:
         content = f.read()
@@ -74,11 +84,15 @@ def parse_sgf(filepath, size=9):
 
 
 def replay_game(moves, result, size=9):
-    """
-    Replay a parsed game move by move.
-    Returns list of (board, current_player, move_idx, z).
+    """Replay a parsed game and collect supervised training examples.
 
-    z = +1 if current player won, -1 if lost.
+    Args:
+        moves: list of (player, move) tuples from parse_sgf
+        result: +1 if black wins, -1 if white wins
+        size: board size
+
+    Returns:
+        List of (board, current_player, move_idx, z) tuples, one per legal move played
     """
     env      = GoEnv(size=size)
     examples = []
@@ -108,8 +122,10 @@ def replay_game(moves, result, size=9):
 
 class GoDataset(Dataset):
     def __init__(self, examples):
-        """
-        examples: list of (board, current_player, move_idx, z)
+        """Wrap a list of supervised examples as a PyTorch Dataset.
+
+        Args:
+            examples: list of (board, current_player, move_idx, z) tuples
         """
         self.examples = examples
 
@@ -127,9 +143,15 @@ class GoDataset(Dataset):
 
 
 def load_sgf_directory(path, size=9, max_games=None):
-    """
-    Load all SGF files from a directory.
-    Returns a GoDataset.
+    """Load all SGF files from a directory into a GoDataset.
+
+    Args:
+        path: directory containing .sgf files
+        size: board size to filter for
+        max_games: if set, load at most this many files
+
+    Returns:
+        GoDataset containing all positions from valid games
     """
     examples  = []
     sgf_files = [f for f in os.listdir(path) if f.endswith('.sgf')]

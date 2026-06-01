@@ -4,12 +4,17 @@ import torch.nn as nn
 
 
 def board_to_tensor(board, current_player):
-    """
-    Convert board (9x9 numpy array) to tensor of shape [3, 9, 9].
+    """Convert a board array to a 3-plane input tensor.
 
-    plane 0: current player's stones
-    plane 1: opponent's stones
-    plane 2: current player color (all 1s = black, all 0s = white)
+    Args:
+        board: numpy array of shape [size, size] with values 1 (black), -1 (white), 0 (empty)
+        current_player: 1 for black, -1 for white
+
+    Returns:
+        Float tensor of shape [3, size, size]:
+          plane 0 — current player's stones
+          plane 1 — opponent's stones
+          plane 2 — current player color (all 1s = black, all 0s = white)
     """
     plane_mine     = (board == current_player).astype(np.float32)
     plane_opponent = (board == -current_player).astype(np.float32)

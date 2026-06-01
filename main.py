@@ -7,6 +7,7 @@ from data import load_sgf_directory
 from train import train, load_checkpoint
 from mcts import MCTS
 from arena import pit, mcts_agent, random_agent
+from self_play import self_play_loop
 
 # ── config ────────────────────────────────────────────────────────────────────
 
@@ -25,7 +26,14 @@ RESUME          = False    # set True to resume from checkpoint
 # ── demo game ─────────────────────────────────────────────────────────────────
 
 def play_game(net, board_size=9, n_simulations=50, max_moves=100):
-    """Play a game between black and white using MCTS. Prints board after each move."""
+    """Play a demo game between black and white using MCTS, printing the board after each move.
+
+    Args:
+        net: AlphaGoNet instance
+        board_size: size of the Go board
+        n_simulations: MCTS simulations per move
+        max_moves: maximum moves before stopping
+    """
     env  = GoEnv(size=board_size)
     mcts = MCTS(net, c_puct=1.0, n_simulations=n_simulations, board_size=board_size)
     net.eval()
@@ -110,6 +118,18 @@ def main():
     mcts_fn  = lambda env: mcts_agent(env, net, n_simulations=N_SIMULATIONS)
     random_fn = random_agent
     pit(mcts_fn, random_fn, n_games=50, board_size=BOARD_SIZE)
+
+    # ── self-play loop ────────────────────────────────────────────────────────
+    print("\n── self-play loop ──")
+    self_play_loop(
+        net,
+        n_iterations=20,
+        n_games_per_iter=25,
+        n_simulations=N_SIMULATIONS,
+        board_size=BOARD_SIZE,
+        checkpoint_dir=CHECKPOINT_DIR,
+        device=device,
+    )
 
 
 if __name__ == '__main__':
